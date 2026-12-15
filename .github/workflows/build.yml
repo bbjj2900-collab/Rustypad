@@ -1,0 +1,41 @@
+name: Build Rustypad Windows EXE
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Initialize Tauri Rust crate
+        run: |
+          npm install
+          npx tauri init --ci --app-name "Rustypad" --window-title "Rustypad — by Bhavya" --frontend-dist "../" --dev-url "../"
+
+      - name: Build and Release Windows EXE
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "Rustypad v__VERSION__ (Windows)"
+          releaseBody: "Download the Windows installer (.exe) below to run Rustypad completely offline."
+          releaseDraft: false
+          prerelease: false
