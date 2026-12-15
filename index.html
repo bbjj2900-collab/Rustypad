@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rustypad — HTML Editor by Bhavya</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg-app: #12141a;
+      --bg-bar: #1a1d26;
+      --bg-editor: #161922;
+      --bg-gutter: #12141a;
+      --bg-preview: #ffffff;
+      --text-main: #e6e9f0;
+      --text-muted: #8b93a7;
+      --border: #2a2f3d;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --btn-bg: #232734;
+      --btn-hover: #2e3446;
+      --err-bg: rgba(239, 68, 68, 0.22);
+      --err-border: #ef4444;
+      --ok-bg: rgba(34, 197, 94, 0.16);
+      --ok-text: #4ade80;
+      --tag-color: #60a5fa;
+      --attr-color: #34d399;
+      --str-color: #fbbf24;
+      --comment-color: #6b7280;
+      --font-size: 15px;
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f3f4f6;
+      --bg-bar: #ffffff;
+      --bg-editor: #ffffff;
+      --bg-gutter: #f9fafb;
+      --bg-preview: #ffffff;
+      --text-main: #111827;
+      --text-muted: #6b7280;
+      --border: #d1d5db;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --btn-bg: #f3f4f6;
+      --btn-hover: #e5e7eb;
+      --err-bg: rgba(239, 68, 68, 0.15);
+      --err-border: #dc2626;
+      --ok-bg: rgba(22, 163, 74, 0.12);
+      --ok-text: #15803d;
+      --tag-color: #1d4ed8;
+      --attr-color: #047857;
+      --str-color: #b45309;
+      --comment-color: #9ca3af;
+    }
+
+    [data-theme="warm"] {
+      --bg-app: #efe9dc;
+      --bg-bar: #f7f3e8;
+      --bg-editor: #fbf8f1;
+      --bg-gutter: #f2ece0;
+      --bg-preview: #ffffff;
+      --text-main: #2c251d;
+      --text-muted: #786d5f;
+      --border: #dcd3c1;
+      --accent: #b45309;
+      --accent-hover: #92400e;
+      --btn-bg: #ebe3d3;
+      --btn-hover: #dfd5c0;
+      --err-bg: rgba(220, 38, 38, 0.15);
+      --err-border: #dc2626;
+      --ok-bg: rgba(21, 128, 61, 0.14);
+      --ok-text: #166534;
+      --tag-color: #9a3412;
+      --attr-color: #0f766e;
+      --str-color: #b45309;
+      --comment-color: #9c8f7e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Top Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-bar);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.3px;
+    }
+
+    .brand-title-wrap {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.05;
+    }
+
+    .brand-author {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.2px;
+      margin-top: 2px;
+    }
+
+    .brand-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: monospace;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    button, select {
+      background: var(--btn-bg);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    button:hover, select:hover { background: var(--btn-hover); }
+
+    button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .layout-segmented {
+      display: inline-flex;
+      background: var(--bg-app);
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    .layout-segmented button {
+      border: none;
+      background: transparent;
+      padding: 4px 9px;
+      font-size: 12px;
+      border-radius: 5px;
+    }
+
+    .layout-segmented button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .status-badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-badge.ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .status-badge.err {
+      background: var(--err-bg);
+      color: #f87171;
+      border: 1px solid var(--err-border);
+    }
+
+    [data-theme="light"] .status-badge.err,
+    [data-theme="warm"] .status-badge.err {
+      color: #b91c1c;
+    }
+
+    /* Workspace Split Area */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+    }
+
+    .workspace.layout-side { flex-direction: row; }
+    .workspace.layout-top { flex-direction: column; }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .pane-header {
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      background: var(--bg-bar);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Editor Layering */
+    .editor-container {
+      position: relative;
+      flex: 1;
+      display: flex;
+      background: var(--bg-editor);
+      overflow: hidden;
+    }
+
+    .gutter {
+      width: 46px;
+      background: var(--bg-gutter);
+      border-right: 1px solid var(--border);
+      padding: 12px 0;
+      text-align: right;
+      font-family: "Consolas", "Fira Code", monospace;
+      font-size: var(--font-size);
+      line-height: 1.55;
+      color: var(--text-muted);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .gutter-line {
+      padding-right: 10px;
+      height: calc(var(--font-size) * 1.55);
+    }
+
+    .gutter-line.has-error {
+      background: var(--err-bg);
+      color: var(--err-border);
+      font-weight: 800;
+    }
+
+    .code-area-wrap {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    #highlight-layer, #code-input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      padding: 12px 14px;
+      font-family: "Consolas", "Fira Code", monospace;
+      font-size: var(--font-size);
+      line-height: 1.55;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+      border: none;
+      outline: none;
+      width: 100%;
+      height: 100%;
+    }
+
+    #highlight-layer {
+      pointer-events: none;
+      color: var(--text-main);
+      z-index: 1;
+    }
+
+    #code-input {
+      background: transparent;
+      color: transparent;
+      caret-color: var(--text-main);
+      resize: none;
+      z-index: 2;
+      user-select: text;
+    }
+
+    .code-line {
+      display: block;
+      min-height: calc(var(--font-size) * 1.55);
+    }
+
+    .code-line.error-line {
+      background: var(--err-bg);
+      box-shadow: inset 3px 0 0 var(--err-border);
+    }
+
+    .tok-tag { color: var(--tag-color); font-weight: 600; }
+    .tok-attr { color: var(--attr-color); }
+    .tok-str { color: var(--str-color); }
+    .tok-com { color: var(--comment-color); font-style: italic; }
+
+    /* Resizer */
+    .resizer {
+      background: var(--border);
+      z-index: 10;
+      transition: background 0.15s;
+    }
+    .resizer:hover, .resizer.dragging { background: var(--accent); }
+    .layout-side .resizer { width: 5px; cursor: col-resize; }
+    .layout-top .resizer { height: 5px; cursor: row-resize; }
+
+    .hidden { display: none !important; }
+
+    /* Preview Pane */
+    #preview-frame {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: var(--bg-preview);
+    }
+
+    /* Bottom Error Console */
+    .error-console {
+      background: var(--bg-bar);
+      border-top: 1px solid var(--border);
+      max-height: 125px;
+      overflow-y: auto;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+
+    .error-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
+      margin: 3px 0;
+      border-radius: 5px;
+      background: var(--err-bg);
+      border-left: 3px solid var(--err-border);
+      cursor: pointer;
+    }
+
+    .error-item:hover { filter: brightness(1.08); }
+
+    .error-line-tag {
+      font-family: monospace;
+      font-weight: 800;
+      color: var(--err-border);
+      flex-shrink: 0;
+    }
+
+    .ok-msg {
+      color: var(--ok-text);
+      font-weight: 600;
+      padding: 3px 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body data-theme="dark">
+
+  <!-- Top Toolbar -->
+  <header class="toolbar">
+    <div class="brand-group">
+      <div class="brand">
+        <div class="brand-icon">&lt;/&gt;</div>
+        <div class="brand-title-wrap">
+          <span>Rustypad</span>
+          <span class="brand-author">by Bhavya</span>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button id="btn-new" title="New Blank File (Ctrl+N)">New</button>
+        <button id="btn-open" title="Open .html File (Ctrl+O)">Open</button>
+        <button id="btn-save" title="Save as .html (Ctrl+S)">Save .html</button>
+        <button id="btn-browser" title="Open Preview in New Tab">Browser</button>
+      </div>
+    </div>
+
+    <!-- 4-Way Layout Switcher -->
+    <div class="layout-segmented" role="group" aria-label="Layout Mode">
+      <button data-layout="side" class="active" title="Code Left, Output Right">Side-by-Side</button>
+      <button data-layout="top" title="Code Top, Output Bottom">Top-Bottom</button>
+      <button data-layout="code" title="Only Code Editor">Code Only</button>
+      <button data-layout="output" title="Only Live Output">Output Only</button>
+    </div>
+
+    <div class="btn-group">
+      <button id="btn-font-dec" title="Decrease Font Size">A-</button>
+      <button id="btn-font-inc" title="Increase Font Size">A+</button>
+      <select id="theme-select" title="Color Theme">
+        <option value="dark">Dark Studio</option>
+        <option value="light">Classic Notepad</option>
+        <option value="warm">Warm Paper</option>
+      </select>
+      <div id="status-badge" class="status-badge ok">✓ 0 Errors</div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="workspace" class="workspace layout-side">
+    <!-- Editor Pane -->
+    <section id="editor-pane" class="pane">
+      <div class="pane-header">
+        <span id="file-label">untitled.html</span>
+        <span>HTML / CSS Editor</span>
+      </div>
+      <div class="editor-container">
+        <div id="gutter" class="gutter"></div>
+        <div class="code-area-wrap">
+          <pre id="highlight-layer" aria-hidden="true"></pre>
+          <textarea id="code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Type your HTML code here..."></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- Draggable Divider -->
+    <div id="resizer" class="resizer"></div>
+
+    <!-- Preview Pane -->
+    <section id="preview-pane" class="pane">
+      <div class="pane-header">
+        <span>Live Output</span>
+        <span>Auto-Updating</span>
+      </div>
+      <iframe id="preview-frame" title="Live HTML Output"></iframe>
+    </section>
+  </main>
+
+  <!-- Bottom Plain-English Error List -->
+  <footer id="error-console" class="error-console"></footer>
+
+  <input type="file" id="file-input" accept=".html,.htm,.txt" class="hidden" />
+
+  <script>
+    // School-Syllabus HTML & CSS Knowledge Base
+    const VALID_TAGS = new Set([
+      "html", "head", "title", "body", "meta", "link", "style", "script",
+      "h1", "h2", "h3", "h4", "h5", "h6", "p", "br", "hr",
+      "b", "i", "u", "strong", "em", "mark", "small", "del", "ins", "sub", "sup",
+      "center", "font", "marquee", "pre", "code", "blockquote", "q",
+      "div", "span", "header", "footer", "nav", "main", "section", "article", "aside",
+      "ul", "ol", "li", "dl", "dt", "dd",
+      "table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td",
+      "img", "a", "audio", "video", "source", "iframe",
+      "form", "input", "textarea", "button", "select", "option", "optgroup", "label", "fieldset", "legend"
+    ]);
+
+    const VOID_TAGS = new Set([
+      "area", "base", "br", "col", "embed", "hr", "img", "input",
+      "link", "meta", "param", "source", "track", "wbr"
+    ]);
+
+    const VALID_CSS_PROPS = new Set([
+      "color", "background", "background-color", "background-image",
+      "font-family", "font-size", "font-weight", "font-style", "text-align", "text-decoration",
+      "width", "height", "margin", "margin-top", "margin-bottom", "margin-left", "margin-right",
+      "padding", "padding-top", "padding-bottom", "padding-left", "padding-right",
+      "border", "border-color", "border-width", "border-style", "border-radius", "border-collapse",
+      "display", "position", "top", "left", "right", "bottom", "float", "clear", "list-style-type"
+    ]);
+
+    // Elements
+    const codeInput = document.getElementById("code-input");
+    const highlightLayer = document.getElementById("highlight-layer");
+    const gutter = document.getElementById("gutter");
+    const previewFrame = document.getElementById("preview-frame");
+    const errorConsole = document.getElementById("error-console");
+    const statusBadge = document.getElementById("status-badge");
+    const workspace = document.getElementById("workspace");
+    const editorPane = document.getElementById("editor-pane");
+    const previewPane = document.getElementById("preview-pane");
+    const resizer = document.getElementById("resizer");
+    const fileLabel = document.getElementById("file-label");
+    const fileInput = document.getElementById("file-input");
+
+    let currentFileName = "untitled.html";
+    let fontSize = 15;
+
+    // Levenshtein distance for "Did you mean?" suggestions
+    function closestMatch(word, dictionary) {
+      let best = null;
+      let bestDist = 3;
+      for (const candidate of dictionary) {
+        const dp = Array.from({ length: word.length + 1 }, (_, i) => [i]);
+        for (let j = 0; j <= candidate.length; j++) dp[0][j] = j;
+        for (let i = 1; i <= word.length; i++) {
+          for (let j = 1; j <= candidate.length; j++) {
+            const cost = word[i - 1] === candidate[j - 1] ? 0 : 1;
+            dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+          }
+        }
+        if (dp[word.length][candidate.length] < bestDist) {
+          bestDist = dp[word.length][candidate.length];
+          best = candidate;
+        }
+      }
+      return best;
+    }
+
+    // Strict School HTML + Basic CSS Checker
+    function lintCode(code) {
+      const errors = [];
+      const lines = code.split("\n");
+      const stack = [];
+      let inStyleBlock = false;
+      let styleOpenLine = 1;
+      let braceBalance = 0;
+
+      lines.forEach((lineText, idx) => {
+        const lineNum = idx + 1;
+        const trimmed = lineText.trim();
+
+        // Check unclosed quotes on a line
+        const quoteCount = (lineText.match(/"/g) || []).length;
+        if (quoteCount % 2 !== 0) {
+          errors.push({ line: lineNum, msg: 'Unclosed double quote (") on this line.' });
+        }
+
+        // Check unclosed '<' bracket
+        const openBrackets = (lineText.match(/</g) || []).length;
+        const closeBrackets = (lineText.match(/>/g) || []).length;
+        if (openBrackets > closeBrackets) {
+          errors.push({ line: lineNum, msg: 'Missing closing ">" bracket on this tag.' });
+        }
+
+        // Inside <style> CSS checks
+        if (inStyleBlock && !trimmed.toLowerCase().includes("</style>")) {
+          braceBalance += (lineText.match(/\{/g) || []).length;
+          braceBalance -= (lineText.match(/\}/g) || []).length;
+
+          const propMatch = trimmed.match(/^([a-zA-Z-]+)\s*:/);
+          if (propMatch) {
+            const prop = propMatch[1].toLowerCase();
+            if (!VALID_CSS_PROPS.has(prop)) {
+              const hint = closestMatch(prop, VALID_CSS_PROPS);
+              errors.push({
+                line: lineNum,
+                msg: hint
+                  ? `Unknown CSS property "${prop}". Did you mean "${hint}"?`
+                  : `Unknown CSS property "${prop}".`
+              });
+            }
+          } else if (trimmed && !trimmed.includes("{") && !trimmed.includes("}") && !trimmed.startsWith("/*")) {
+            errors.push({ line: lineNum, msg: 'CSS rule looks incomplete — missing ":" (example: color: red;).' });
+          }
+          return;
+        }
+
+        // Parse HTML tags on this line
+        const tagRegex = /<\/?([a-zA-Z0-9-]+)([^>]*)>/g;
+        let match;
+        while ((match = tagRegex.exec(lineText)) !== null) {
+          const fullTag = match[0];
+          const rawName = match[1];
+          const tagName = rawName.toLowerCase();
+          const attrs = match[2] || "";
+          const isClosing = fullTag.startsWith("</");
+          const isSelfClosing = fullTag.endsWith("/>") || VOID_TAGS.has(tagName);
+
+          if (!VALID_TAGS.has(tagName)) {
+            const suggestion = closestMatch(tagName, VALID_TAGS);
+            errors.push({
+              line: lineNum,
+              msg: suggestion
+                ? `<${rawName}> is not a real HTML tag. Did you mean <${suggestion}>?`
+                : `<${rawName}> is not a recognized HTML tag.`
+            });
+            continue;
+          }
+
+          if (tagName === "style") {
+            if (!isClosing) {
+              inStyleBlock = true;
+              styleOpenLine = lineNum;
+              braceBalance = 0;
+            } else {
+              inStyleBlock = false;
+              if (braceBalance !== 0) {
+                errors.push({ line: lineNum, msg: "Unclosed curly brace { } inside your <style> block." });
+              }
+            }
+          }
+
+          // Check required attributes (only src on img, href on a — NO alt check)
+          if (!isClosing && tagName === "img" && !/\bsrc\s*=/i.test(attrs)) {
+            errors.push({ line: lineNum, msg: '<img> tag is missing src="..." so no image will show.' });
+          }
+          if (!isClosing && tagName === "a" && !/\bhref\s*=/i.test(attrs)) {
+            errors.push({ line: lineNum, msg: '<a> link tag is missing href="..." destination.' });
+          }
+
+          if (isSelfClosing) continue;
+
+          if (!isClosing) {
+            stack.push({ tag: tagName, line: lineNum });
+          } else {
+            if (stack.length === 0) {
+              errors.push({ line: lineNum, msg: `Extra closing </${tagName}> tag with no opening <${tagName}>.` });
+            } else if (stack[stack.length - 1].tag === tagName) {
+              stack.pop();
+            } else {
+              const top = stack[stack.length - 1];
+              errors.push({
+                line: lineNum,
+                msg: `Mismatched closing tag </${tagName}> — expected </${top.tag}> (opened on Line ${top.line}).`
+              });
+              const foundIdx = stack.map(s => s.tag).lastIndexOf(tagName);
+              if (foundIdx !== -1) stack.splice(foundIdx);
+            }
+          }
+        }
+      });
+
+      if (inStyleBlock) {
+        errors.push({ line: styleOpenLine, msg: "You opened <style> and forgot to close it with </style>." });
+      }
+
+      // Report any unclosed tags left at the end of the document
+      while (stack.length > 0) {
+        const unclosed = stack.pop();
+        errors.push({
+          line: unclosed.line,
+          msg: `You opened <${unclosed.tag}> on Line ${unclosed.line} and forgot to close it with </${unclosed.tag}>.`
+        });
+      }
+
+      return errors;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function highlightLineHtml(line) {
+      let escaped = escapeHtml(line);
+      escaped = escaped.replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="tok-com">$1</span>');
+      escaped = escaped.replace(/(&lt;\/?[a-zA-Z0-9-]+)([\s\S]*?)(&gt;)/g, (_, open, rest, close) => {
+        const coloredRest = rest.replace(/([a-zA-Z-]+)(=)("[^"]*"|'[^']*')/g,
+          '<span class="tok-attr">$1</span>$2<span class="tok-str">$3</span>');
+        return `<span class="tok-tag">${open}</span>${coloredRest}<span class="tok-tag">${close}</span>`;
+      });
+      return escaped || " ";
+    }
+
+    function renderAll() {
+      const code = codeInput.value;
+      localStorage.setItem("rustypad_autosave", code);
+
+      const errors = lintCode(code);
+      const errorLines = new Set(errors.map(e => e.line));
+      const lines = code.split("\n");
+
+      // Render Gutter + Syntax Highlight Layer
+      gutter.innerHTML = lines.map((_, i) => {
+        const ln = i + 1;
+        return `<div class="gutter-line ${errorLines.has(ln) ? "has-error" : ""}">${ln}</div>`;
+      }).join("");
+
+      highlightLayer.innerHTML = lines.map((line, i) => {
+        const ln = i + 1;
+        return `<span class="code-line ${errorLines.has(ln) ? "error-line" : ""}">${highlightLineHtml(line)}</span>`;
+      }).join("");
+
+      // Update Live Output Frame
+      previewFrame.srcdoc = code;
+
+      // Update Status Badge & Bottom Console
+      if (errors.length === 0) {
+        statusBadge.className = "status-badge ok";
+        statusBadge.textContent = "✓ 0 Errors";
+        errorConsole.innerHTML = code.trim() === ""
+          ? `<div class="ok-msg">Ready — Start typing your HTML code above.</div>`
+          : `<div class="ok-msg">✓ Clean code! No HTML or CSS mistakes found.</div>`;
+      } else {
+        statusBadge.className = "status-badge err";
+        statusBadge.textContent = `⚠ ${errors.length} ${errors.length === 1 ? "Error" : "Errors"}`;
+        errorConsole.innerHTML = errors.map(err => `
+          <div class="error-item" onclick="jumpToLine(${err.line})">
+            <span class="error-line-tag">Line ${err.line}:</span>
+            <span>${escapeHtml(err.msg)}</span>
+          </div>
+        `).join("");
+      }
+    }
+
+    window.jumpToLine = function(lineNum) {
+      const lines = codeInput.value.split("\n");
+      let charPos = 0;
+      for (let i = 0; i < lineNum - 1 && i < lines.length; i++) {
+        charPos += lines[i].length + 1;
+      }
+      codeInput.focus();
+      codeInput.setSelectionRange(charPos, charPos + (lines[lineNum - 1]?.length || 0));
+    };
+
+    // Sync scrolling
+    codeInput.addEventListener("scroll", () => {
+      highlightLayer.scrollTop = codeInput.scrollTop;
+      highlightLayer.scrollLeft = codeInput.scrollLeft;
+      gutter.scrollTop = codeInput.scrollTop;
+    });
+
+    // Tab indentation support
+    codeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = codeInput.selectionStart;
+        const end = codeInput.selectionEnd;
+        codeInput.value = codeInput.value.substring(0, start) + "  " + codeInput.value.substring(end);
+        codeInput.selectionStart = codeInput.selectionEnd = start + 2;
+        renderAll();
+      }
+    });
+
+    codeInput.addEventListener("input", renderAll);
+
+    // 4-Way Layout Switcher
+    document.querySelectorAll(".layout-segmented button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".layout-segmented button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const mode = btn.dataset.layout;
+
+        editorPane.style.flex = "1";
+        previewPane.style.flex = "1";
+        workspace.classList.remove("layout-side", "layout-top");
+
+        if (mode === "side") {
+          workspace.classList.add("layout-side");
+          editorPane.classList.remove("hidden");
+          previewPane.classList.remove("hidden");
+          resizer.classList.remove("hidden");
+        } else if (mode === "top") {
+          workspace.classList.add("layout-top");
+          editorPane.classList.remove("hidden");
+          previewPane.classList.remove("hidden");
+          resizer.classList.remove("hidden");
+        } else if (mode === "code") {
+          workspace.classList.add("layout-side");
+          editorPane.classList.remove("hidden");
+          previewPane.classList.add("hidden");
+          resizer.classList.add("hidden");
+        } else if (mode === "output") {
+          workspace.classList.add("layout-side");
+          editorPane.classList.add("hidden");
+          previewPane.classList.remove("hidden");
+          resizer.classList.add("hidden");
+        }
+      });
+    });
+
+    // Draggable Split Resizer
+    let isDragging = false;
+    resizer.addEventListener("mousedown", () => {
+      isDragging = true;
+      resizer.classList.add("dragging");
+      previewFrame.style.pointerEvents = "none";
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!isDragging) return;
+      const rect = workspace.getBoundingClientRect();
+      if (workspace.classList.contains("layout-side")) {
+        const pct = Math.min(85, Math.max(15, ((e.clientX - rect.left) / rect.width) * 100));
+        editorPane.style.flex = `0 0 ${pct}%`;
+        previewPane.style.flex = "1";
+      } else {
+        const pct = Math.min(85, Math.max(15, ((e.clientY - rect.top) / rect.height) * 100));
+        editorPane.style.flex = `0 0 ${pct}%`;
+        previewPane.style.flex = "1";
+      }
+    });
+    window.addEventListener("mouseup", () => {
+      if (isDragging) {
+        isDragging = false;
+        resizer.classList.remove("dragging");
+        previewFrame.style.pointerEvents = "auto";
+      }
+    });
+
+    // Theme Switcher
+    const themeSelect = document.getElementById("theme-select");
+    themeSelect.addEventListener("change", () => {
+      document.body.setAttribute("data-theme", themeSelect.value);
+      localStorage.setItem("rustypad_theme", themeSelect.value);
+    });
+
+    // Font Size Controls
+    document.getElementById("btn-font-inc").addEventListener("click", () => {
+      fontSize = Math.min(26, fontSize + 1);
+      document.documentElement.style.setProperty("--font-size", fontSize + "px");
+    });
+    document.getElementById("btn-font-dec").addEventListener("click", () => {
+      fontSize = Math.max(11, fontSize - 1);
+      document.documentElement.style.setProperty("--font-size", fontSize + "px");
+    });
+
+    // File Actions: New, Open, Save, Browser Preview
+    document.getElementById("btn-new").addEventListener("click", () => {
+      if (codeInput.value.trim() !== "" && !confirm("Clear current code and start a blank file?")) return;
+      codeInput.value = "";
+      currentFileName = "untitled.html";
+      fileLabel.textContent = currentFileName;
+      renderAll();
+      codeInput.focus();
+    });
+
+    document.getElementById("btn-open").addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      currentFileName = file.name;
+      fileLabel.textContent = currentFileName;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        codeInput.value = ev.target.result;
+        renderAll();
+      };
+      reader.readAsText(file);
+      fileInput.value = "";
+    });
+
+    function saveHtmlFile() {
+      const blob = new Blob([codeInput.value], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = currentFileName.endsWith(".html") ? currentFileName : currentFileName + ".html";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("btn-save").addEventListener("click", saveHtmlFile);
+
+    document.getElementById("btn-browser").addEventListener("click", () => {
+      const blob = new Blob([codeInput.value], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+    });
+
+    // Keyboard Shortcuts (Ctrl+S, Ctrl+O)
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveHtmlFile();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+
+    // Initialize Clean Blank Notepad + Restore Theme
+    const savedTheme = localStorage.getItem("rustypad_theme");
+    if (savedTheme) {
+      themeSelect.value = savedTheme;
+      document.body.setAttribute("data-theme", savedTheme);
+    }
+
+    const savedCode = localStorage.getItem("rustypad_autosave");
+    codeInput.value = savedCode !== null ? savedCode : "";
+    renderAll();
+
+    // Register Offline Service Worker for GitHub Pages
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
