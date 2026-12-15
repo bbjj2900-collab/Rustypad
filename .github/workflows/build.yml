@@ -24,18 +24,90 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Initialize Tauri Rust crate
+      - name: Create Tauri Rust Project
         shell: pwsh
         run: |
           npm install
-          npx tauri init --ci --app-name "Rustypad" --window-title "Rustypad — by Bhavya" --frontend-dist "../" --dev-url "../"
-          $conf = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
-          $conf.identifier = "com.bhavya.rustypad"
-          $conf.app.windows[0].width = 1150
-          $conf.app.windows[0].height = 720
-          $conf.bundle.targets = @("nsis")
-          $conf.bundle.windows = @{ webviewInstallMode = @{ type = "offlineInstaller" } }
-          $conf | ConvertTo-Json -Depth 10 | Set-Content "src-tauri/tauri.conf.json"
+          New-Item -ItemType Directory -Force -Path "src-tauri/src" | Out-Null
+
+          @'
+          [package]
+          name = "rustypad"
+          version = "1.0.0"
+          edition = "2021"
+
+          [lib]
+          name = "rustypad_lib"
+          crate-type = ["staticlib", "cdylib", "rlib"]
+
+          [build-dependencies]
+          tauri-build = { version = "2", features = [] }
+
+          [dependencies]
+          tauri = { version = "2", features = [] }
+          serde = { version = "1", features = ["derive"] }
+          serde_json = "1"
+          '@ | Set-Content "src-tauri/Cargo.toml"
+
+          @'
+          fn main() {
+            tauri_build::build()
+          }
+          '@ | Set-Content "src-tauri/build.rs"
+
+          @'
+          #[cfg_attr(mobile, tauri::mobile_entry_point)]
+          pub fn run() {
+            tauri::Builder::default()
+              .run(tauri::generate_context!())
+              .expect("error while running tauri application");
+          }
+          '@ | Set-Content "src-tauri/src/lib.rs"
+
+          @'
+          #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+          fn main() {
+            rustypad_lib::run();
+          }
+          '@ | Set-Content "src-tauri/src/main.rs"
+
+          @'
+          {
+            "$schema": "https://schema.tauri.app/config/2",
+            "productName": "Rustypad",
+            "version": "1.0.0",
+            "identifier": "com.bhavya.rustypad",
+            "build": {
+              "frontendDist": "../"
+            },
+            "app": {
+              "withGlobalTauri": true,
+              "windows": [
+                {
+                  "title": "Rustypad — by Bhavya",
+                  "width": 1150,
+                  "height": 720,
+                  "minWidth": 640,
+                  "minHeight": 420,
+                  "resizable": true
+                }
+              ],
+              "security": {
+                "csp": null
+              }
+            },
+            "bundle": {
+              "active": true,
+              "targets": ["nsis"],
+              "windows": {
+                "webviewInstallMode": {
+                  "type": "offlineInstaller"
+                }
+              }
+            }
+          }
+          '@ | Set-Content "src-tauri/tauri.conf.json"
 
       - name: Build and Release Windows EXE
         uses: tauri-apps/tauri-action@v0
