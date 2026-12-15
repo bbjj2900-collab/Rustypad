@@ -126,7 +126,7 @@ jobs:
               ],
               "windows": {
                 "webviewInstallMode": {
-                  "type": "offlineInstaller"
+                  "type": "downloadBootstrapper"
                 }
               }
             }
