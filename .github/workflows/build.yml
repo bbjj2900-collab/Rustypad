@@ -28,6 +28,9 @@ jobs:
         shell: pwsh
         run: |
           npm install
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          Copy-Item "index.html", "sw.js", "manifest.json" -Destination "dist/" -Force
+
           New-Item -ItemType Directory -Force -Path "src-tauri/src" | Out-Null
 
           @'
@@ -79,7 +82,7 @@ jobs:
             "version": "1.0.0",
             "identifier": "com.bhavya.rustypad",
             "build": {
-              "frontendDist": "../"
+              "frontendDist": "../dist"
             },
             "app": {
               "withGlobalTauri": true,
