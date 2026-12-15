@@ -25,17 +25,25 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Initialize Tauri Rust crate
+        shell: pwsh
         run: |
           npm install
           npx tauri init --ci --app-name "Rustypad" --window-title "Rustypad — by Bhavya" --frontend-dist "../" --dev-url "../"
+          $conf = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+          $conf.identifier = "com.bhavya.rustypad"
+          $conf.app.windows[0].width = 1150
+          $conf.app.windows[0].height = 720
+          $conf.bundle.targets = @("nsis")
+          $conf.bundle.windows = @{ webviewInstallMode = @{ type = "offlineInstaller" } }
+          $conf | ConvertTo-Json -Depth 10 | Set-Content "src-tauri/tauri.conf.json"
 
       - name: Build and Release Windows EXE
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__
-          releaseName: "Rustypad v__VERSION__ (Windows)"
+          tagName: v1.0.0
+          releaseName: "Rustypad v1.0.0 (Windows)"
           releaseBody: "Download the Windows installer (.exe) below to run Rustypad completely offline."
           releaseDraft: false
           prerelease: false
