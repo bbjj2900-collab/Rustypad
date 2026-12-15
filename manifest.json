@@ -1,0 +1,9 @@
+{
+  "name": "Rustypad by Bhavya",
+  "short_name": "Rustypad",
+  "description": "Lightweight offline HTML & CSS editor with live preview and school-syllabus error highlighting.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#12141a",
+  "theme_color": "#3b82f6"
+}
