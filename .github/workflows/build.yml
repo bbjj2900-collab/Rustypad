@@ -24,7 +24,7 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Create Tauri Rust Project
+      - name: Create Tauri Rust Project & App Icon
         shell: pwsh
         run: |
           npm install
@@ -32,6 +32,20 @@ jobs:
           Copy-Item "index.html", "sw.js", "manifest.json" -Destination "dist/" -Force
 
           New-Item -ItemType Directory -Force -Path "src-tauri/src" | Out-Null
+
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap(512, 512)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.SmoothingMode = 'AntiAlias'
+          $g.Clear([System.Drawing.Color]::FromArgb(59, 130, 246))
+          $font = New-Object System.Drawing.Font("Consolas", 170, [System.Drawing.FontStyle]::Bold)
+          $sf = New-Object System.Drawing.StringFormat
+          $sf.Alignment = 'Center'
+          $sf.LineAlignment = 'Center'
+          $g.DrawString("</>", $font, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(0, 0, 512, 512)), $sf)
+          $bmp.Save("app-icon.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose()
+          $bmp.Dispose()
 
           @'
           [package]
@@ -103,6 +117,13 @@ jobs:
             "bundle": {
               "active": true,
               "targets": ["nsis"],
+              "icon": [
+                "icons/32x32.png",
+                "icons/128x128.png",
+                "icons/128x128@2x.png",
+                "icons/icon.icns",
+                "icons/icon.ico"
+              ],
               "windows": {
                 "webviewInstallMode": {
                   "type": "offlineInstaller"
@@ -111,6 +132,8 @@ jobs:
             }
           }
           '@ | Set-Content "src-tauri/tauri.conf.json"
+
+          npx tauri icon app-icon.png
 
       - name: Build and Release Windows EXE
         uses: tauri-apps/tauri-action@v0
