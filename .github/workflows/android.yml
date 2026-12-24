@@ -1,0 +1,59 @@
+name: Build Rustypad Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK & Build Tools
+        run: sdkmanager --install "ndk;26.3.11579264" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Setup Rust & Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Install Tauri v2 CLI
+        run: npm install -D @tauri-apps/cli@^2
+
+      - name: Initialize Tauri & Android project
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          export NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264"
+          mkdir -p dist
+          cp index.html manifest.json sw.js dist/ 2>/dev/null || true
+          npx tauri init --ci --app-name "Rustypad" --window-title "Rustypad" --frontend-dist "../dist" --dev-url "http://localhost:1420"
+          sed -i 's/"com.tauri.dev"/"com.bhavya.rustypad"/g' src-tauri/tauri.conf.json
+          npx tauri android init --ci
+
+      - name: Build Debug APK
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          export NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264"
+          npx tauri android build --debug --apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rustypad-Android-APK
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
